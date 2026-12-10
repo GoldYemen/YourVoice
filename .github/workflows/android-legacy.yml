@@ -1,16 +1,23 @@
-name: Build Android
+name: Legacy Android (Wi-Fi Direct) CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
+    paths:
+      - 'legacy/android-wifidirect/**'
+      - '.github/workflows/android-legacy.yml'
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
+    paths:
+      - 'legacy/android-wifidirect/**'
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
+    defaults:
+      run:
+        working-directory: legacy/android-wifidirect
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -38,5 +45,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sotak-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: legacy/android-wifidirect/app/build/outputs/apk/debug/*.apk
           if-no-files-found: warn
