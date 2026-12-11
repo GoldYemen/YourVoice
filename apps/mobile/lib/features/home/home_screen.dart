@@ -28,28 +28,19 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
   }
 
-  ({String id, String name})? _peerOf(Map<String, dynamic> conv, String? myId) {
-    final members = (conv['members'] as List?) ?? const [];
-    for (final m in members) {
-      final map = Map<String, dynamic>.from(m as Map);
-      if (map['userId'] != myId) {
-        final user = Map<String, dynamic>.from(map['user'] as Map);
-        return (id: map['userId'] as String, name: (user['displayName'] ?? 'Contact') as String);
-      }
-    }
-    return null;
-  }
-
   Future<void> _newConversation() async {
     final controller = TextEditingController();
-    final phone = await showDialog<String>(
+    final query = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('New contact'),
+        title: const Text('Find someone'),
         content: TextField(
           controller: controller,
-          keyboardType: TextInputType.phone,
-          decoration: const InputDecoration(hintText: 'Phone number', prefixText: '+'),
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(
+            hintText: 'Email or username',
+            prefixIcon: Icon(Icons.search),
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
@@ -60,57 +51,71 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
-    if (phone == null || phone.isEmpty || !mounted) return;
+    if (query == null || query.isEmpty || !mounted) return;
 
     final state = context.read<AppState>();
-    final user = await state.api.searchByPhone(phone);
+    Map<String, dynamic>? user;
+    try {
+      user = await state.api.search(query);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Search failed: $e')),
+        );
+      }
+      return;
+    }
     if (!mounted) return;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No user with that number')),
+        const SnackBar(content: Text('No user found with that email or username')),
       );
       return;
     }
+
     final name = (user['displayName'] ?? 'Contact') as String;
+    final handle = (user['username'] != null)
+        ? '@${user['username']}'
+        : (user['email'] ?? '') as String;
     final userId = user['id'] as String;
 
+    final homeContext = context;
     await showModalBottomSheet(
-      context: context,
-      builder: (context) => SafeArea(
+      context: homeContext,
+      builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(title: Text(name), subtitle: Text(phone)),
+            ListTile(title: Text(name), subtitle: Text(handle)),
             ListTile(
               leading: const Icon(Icons.chat_bubble_outline),
               title: const Text('Send message'),
               onTap: () async {
-                Navigator.pop(context);
+                Navigator.pop(sheetContext);
                 final cid = await state.startDirectWith(userId);
-                if (cid != null && mounted) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => ChatScreen(conversationId: cid, title: name),
-                    ),
-                  );
-                }
+                if (cid == null || !mounted) return;
+                Navigator.push(
+                  homeContext,
+                  MaterialPageRoute(
+                    builder: (_) => ChatScreen(conversationId: cid, title: name),
+                  ),
+                );
               },
             ),
             ListTile(
               leading: const Icon(Icons.call),
               title: const Text('Voice call'),
               onTap: () {
-                Navigator.pop(context);
-                context.read<CallService>().startCall(userId, name);
+                Navigator.pop(sheetContext);
+                homeContext.read<CallService>().startCall(userId, name);
               },
             ),
             ListTile(
               leading: const Icon(Icons.videocam_outlined),
               title: const Text('Video call'),
               onTap: () {
-                Navigator.pop(context);
-                context.read<CallService>().startCall(userId, name, video: true);
+                Navigator.pop(sheetContext);
+                homeContext.read<CallService>().startCall(userId, name, video: true);
               },
             ),
           ],
@@ -123,12 +128,22 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final myId = state.userId;
+    final handle = state.profile?['username'] != null
+        ? '@${state.profile!['username']}'
+        : (state.profile?['email']?.toString() ?? '');
 
     return DefaultTabController(
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(state.profile?['displayName']?.toString() ?? 'YourVoice'),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(state.profile?['displayName']?.toString() ?? 'YourVoice'),
+              if (handle.isNotEmpty)
+                Text(handle, style: const TextStyle(fontSize: 12)),
+            ],
+          ),
           actions: [
             IconButton(onPressed: state.logout, icon: const Icon(Icons.logout)),
           ],

@@ -36,8 +36,12 @@ export class UsersController {
     return this.users.registerDevice(user.userId, dto);
   }
 
+  /**
+   * Find a contact by email, @username, or phone number.
+   * Example: GET /api/users/search?q=friend@example.com
+   */
   @Get('search')
-  search(@Query('phone') phone: string) {
-    return this.users.searchByPhone(phone);
+  search(@Query('q') q?: string, @Query('phone') phone?: string) {
+    return this.users.search(q ?? phone ?? '');
   }
 }

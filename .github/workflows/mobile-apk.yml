@@ -7,9 +7,23 @@ on:
       - 'apps/mobile/**'
       - '.github/workflows/mobile-apk.yml'
   workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: 'API base URL to bake into the APK (e.g. https://api.example.com). Leave empty to use the API_BASE_URL repository variable.'
+        required: false
+        default: ''
 
 permissions:
   contents: write
+
+# These repository variables (Settings -> Secrets and variables -> Actions -> Variables)
+# let the published APK point at your live server without editing any code.
+env:
+  API_BASE_URL: ${{ inputs.api_base_url || vars.API_BASE_URL }}
+  LIVEKIT_URL: ${{ vars.LIVEKIT_URL }}
+  TURN_URL: ${{ vars.TURN_URL }}
+  TURN_USERNAME: ${{ vars.TURN_USERNAME }}
+  TURN_CREDENTIAL: ${{ vars.TURN_CREDENTIAL }}
 
 jobs:
   apk:
@@ -67,7 +81,15 @@ jobs:
         run: flutter pub get
 
       - name: Build debug APK
-        run: flutter build apk --debug
+        run: |
+          DEFINES=()
+          if [ -n "${API_BASE_URL:-}" ]; then DEFINES+=("--dart-define=API_BASE_URL=$API_BASE_URL"); fi
+          if [ -n "${LIVEKIT_URL:-}" ]; then DEFINES+=("--dart-define=LIVEKIT_URL=$LIVEKIT_URL"); fi
+          if [ -n "${TURN_URL:-}" ]; then DEFINES+=("--dart-define=TURN_URL=$TURN_URL"); fi
+          if [ -n "${TURN_USERNAME:-}" ]; then DEFINES+=("--dart-define=TURN_USERNAME=$TURN_USERNAME"); fi
+          if [ -n "${TURN_CREDENTIAL:-}" ]; then DEFINES+=("--dart-define=TURN_CREDENTIAL=$TURN_CREDENTIAL"); fi
+          echo "Dart defines: ${DEFINES[*]:-(none - using built-in defaults)}"
+          flutter build apk --debug "${DEFINES[@]}"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -85,5 +107,7 @@ jobs:
           body: |
             Automatic Android debug build of YourVoice.
             Commit: ${{ github.sha }}
+            API base URL: ${{ env.API_BASE_URL || 'built-in default (http://10.0.2.2:3000)' }}
+
             Install on Android: allow installation from unknown sources, then open the APK.
           files: apps/mobile/build/app/outputs/flutter-apk/app-debug.apk

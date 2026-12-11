@@ -35,8 +35,30 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> login(String phone, String code, {String? displayName}) async {
-    final res = await api.verifyOtp(phone, code, displayName: displayName);
+  /// Sign in with an email address and a password.
+  Future<void> loginWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final res = await api.login(email: email, password: password);
+    await _persistSession(res);
+  }
+
+  /// Create a new account, then sign in straight away.
+  Future<void> registerWithEmail({
+    required String email,
+    required String password,
+    String? displayName,
+  }) async {
+    final res = await api.register(
+      email: email,
+      password: password,
+      displayName: displayName,
+    );
+    await _persistSession(res);
+  }
+
+  Future<void> _persistSession(Map<String, dynamic> res) async {
     final tokens = (res['tokens'] as Map).cast<String, dynamic>();
     await auth.save(
       access: tokens['accessToken'] as String,

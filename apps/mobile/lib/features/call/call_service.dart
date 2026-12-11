@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import '../../core/api_client.dart';
+import '../../core/config.dart';
 import '../../core/protocol.dart';
 import '../../core/socket_service.dart';
 
@@ -31,14 +32,25 @@ class CallService extends ChangeNotifier {
 
   CallService(this.socket, this.api);
 
-  static const _iceServers = {
-    'iceServers': [
+  /// ICE servers for 1:1 WebRTC calls.
+  ///
+  /// STUN always included; TURN is added when the build was configured with
+  /// TURN_URL / TURN_USERNAME / TURN_CREDENTIAL (strongly recommended for
+  /// real-world calls, since many mobile networks require a relay).
+  Map<String, dynamic> get _iceServers {
+    final servers = <Map<String, dynamic>>[
       {'urls': 'stun:stun.l.google.com:19302'},
-      // Configure your coturn server here for production:
-      // {'urls': 'turn:YOUR_TURN:3478', 'username': 'yourvoice', 'credential': 'yourvoiceturn'},
-    ],
-    'sdpSemantics': 'unified-plan',
-  };
+      {'urls': 'stun:stun1.l.google.com:19302'},
+    ];
+    if (AppConfig.turnUrl.isNotEmpty) {
+      servers.add({
+        'urls': AppConfig.turnUrl,
+        'username': AppConfig.turnUsername,
+        'credential': AppConfig.turnCredential,
+      });
+    }
+    return {'iceServers': servers, 'sdpSemantics': 'unified-plan'};
+  }
 
   void init() {
     _sub = socket.events.listen(_onEvent);

@@ -1,0 +1,27 @@
+# Caddyfile - automatic HTTPS for the YourVoice platform.
+#
+# install.sh replaces the __PLACEHOLDER__ tokens with your real domain.
+# Caddy obtains and renews TLS certificates from Let's Encrypt by itself.
+
+{
+	email __ACME_EMAIL__
+}
+
+# API + realtime (REST and socket.io websockets)
+__API_HOST__ {
+	encode zstd gzip
+	reverse_proxy gateway:3000
+}
+
+# Group rooms (LiveKit SFU websocket)
+__LIVEKIT_HOST__ {
+	reverse_proxy livekit:7880
+}
+
+# Media storage (S3-compatible). Host header is preserved so pre-signed
+# upload URLs keep a valid signature.
+__FILES_HOST__ {
+	reverse_proxy minio:9000 {
+		header_up Host {host}
+	}
+}

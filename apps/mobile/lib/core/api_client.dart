@@ -29,34 +29,49 @@ class ApiClient {
     );
   }
 
-  // ---- Auth ----
-  Future<Map<String, dynamic>> requestOtp(String phone) async {
-    final res = await _dio.post('/auth/otp/request', data: {'phone': phone});
+  // ---- Auth (email + password) ----
+
+  Future<Map<String, dynamic>> register({
+    required String email,
+    required String password,
+    String? displayName,
+  }) async {
+    final res = await _dio.post('/auth/register', data: {
+      'email': email,
+      'password': password,
+      if (displayName != null && displayName.trim().isNotEmpty)
+        'displayName': displayName.trim(),
+    });
     return (res.data as Map).cast<String, dynamic>();
   }
 
-  Future<Map<String, dynamic>> verifyOtp(String phone, String code, {String? displayName}) async {
-    final res = await _dio.post('/auth/otp/verify', data: {
-      'phone': phone,
-      'code': code,
-      if (displayName != null) 'displayName': displayName,
+  Future<Map<String, dynamic>> login({
+    required String email,
+    required String password,
+  }) async {
+    final res = await _dio.post('/auth/login', data: {
+      'email': email,
+      'password': password,
     });
     return (res.data as Map).cast<String, dynamic>();
   }
 
   // ---- Users ----
+
   Future<Map<String, dynamic>> me() async {
     final res = await _dio.get('/users/me');
     return (res.data as Map).cast<String, dynamic>();
   }
 
-  Future<Map<String, dynamic>?> searchByPhone(String phone) async {
-    final res = await _dio.get('/users/search', queryParameters: {'phone': phone});
+  /// Find a contact by email address, @username, or phone number.
+  Future<Map<String, dynamic>?> search(String query) async {
+    final res = await _dio.get('/users/search', queryParameters: {'q': query});
     if (res.data == null) return null;
     return (res.data as Map).cast<String, dynamic>();
   }
 
   // ---- Conversations ----
+
   Future<List<dynamic>> conversations() async {
     final res = await _dio.get('/conversations');
     return res.data as List<dynamic>;
@@ -73,18 +88,21 @@ class ApiClient {
   }
 
   // ---- Calls history ----
+
   Future<List<dynamic>> callHistory() async {
     final res = await _dio.get('/calls');
     return res.data as List<dynamic>;
   }
 
   // ---- Group rooms (LiveKit) ----
+
   Future<Map<String, dynamic>> livekitToken(String roomName) async {
     final res = await _dio.post('/livekit/token', data: {'roomName': roomName});
     return (res.data as Map).cast<String, dynamic>();
   }
 
   // ---- Media ----
+
   Future<Map<String, dynamic>> uploadUrl(String filename, String contentType) async {
     final res = await _dio.post('/media/upload-url', data: {
       'filename': filename,
@@ -103,5 +121,31 @@ class ApiClient {
       options: Options(headers: {'Content-Type': contentType}),
     );
     return signed['publicUrl'] as String;
+  }
+
+  /// Turns a network / server error into a short message the user can act on.
+  static String errorMessage(Object error) {
+    if (error is DioException) {
+      final data = error.response?.data;
+      if (data is Map && data['message'] != null) {
+        final message = data['message'];
+        if (message is List) return message.join(', ');
+        return message.toString();
+      }
+      if (error.response?.statusCode == 401) return 'Wrong email or password.';
+      if (error.response?.statusCode == 409) {
+        return 'This email is already registered.';
+      }
+      switch (error.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.connectionError:
+        case DioExceptionType.receiveTimeout:
+        case DioExceptionType.sendTimeout:
+          return 'Cannot reach the server. Check your internet connection.';
+        default:
+          break;
+      }
+    }
+    return 'Something went wrong. Please try again.';
   }
 }

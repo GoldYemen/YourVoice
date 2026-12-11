@@ -16,6 +16,8 @@
 | رسائل نصية + وسائط | ✅ (نص، صور، ملفات، رسائل صوتية) |
 | كل المنصات (أندرويد/آيفون/كمبيوتر/ويب) | ✅ عبر Flutter |
 | العمل بدون إنترنت (Wi-Fi Direct) | ♻️ محفوظ في `legacy/` كوضع احتياطي |
+| تسجيل الدخول | ✅ بريد إلكتروني + كلمة مرور (بدون رقم هاتف) |
+| لوحة تحكم للمشغّل | ✅ واجهة إدارة + أداة أوامر (`deploy/yvctl`) |
 
 ---
 
@@ -70,8 +72,12 @@ docker compose up -d
 ```bash
 cd services/gateway
 npm install
-npx prisma migrate dev --name init   # ينشئ الجداول
+npx prisma generate                  # يبني عميل قاعدة البيانات
+npx prisma db push                   # ينشئ الجداول من المخطط
 npm run start:dev                    # http://localhost:3000/api
+
+# إنشاء حساب بالبريد وكلمة المرور مباشرةً:
+curl -X POST http://localhost:3000/api/auth/register \n  -H 'Content-Type: application/json' \n  -d '{"email":"me@example.com","password":"strongpass123","displayName":"My Name"}'
 ```
 
 ### 3) تشغيل تطبيق الجوال
@@ -113,8 +119,46 @@ flutter run                           # أو: flutter run -d chrome
 
 ---
 
+## تسجيل الدخول
+
+التطبيق يستخدم **البريد الإلكتروني + كلمة المرور** (لا يوجد تحقق برقم الهاتف).
+
+```
+POST /api/auth/register   { email, password, displayName? }   -> { userId, user, tokens }
+POST /api/auth/login      { email, password }                 -> { userId, user, tokens }
+```
+
+* كلمة المرور تُخزَّن مُجزَّأة بـ `scrypt` (دالة Node المدمجة) ولا تُحفظ كنص صريح.
+* لكل حساب `username` فريد يُشتقّ تلقائياً من البريد، ويُستخدم للبحث عن الأصدقاء.
+* البحث عن شخص: `GET /api/users/search?q=<بريد-أو-اسم-مستخدم-أو-هاتف>`.
+
+---
+
+## النشر على خادم عام والتحكم به
+
+جاهز للعمل بنقرة واحدة على أي سيرفر Linux (Ubuntu):
+
+```bash
+git clone https://github.com/GoldYemen/YourVoice.git /opt/YourVoice
+cd /opt/YourVoice/deploy
+./install.sh --domain example.com --email you@example.com   # يثبّت كل شيء ويمنحك HTTPS تلقائياً
+./yvctl status                                              # ثم تحكّم بالخادم بهذه الأداة
+```
+
+| الملف | الوصف |
+|---|---|
+| `deploy/install.sh` | أمر واحد لنشر المنصة كاملة (7 خدمات) مع HTTPS تلقائي |
+| `deploy/yvctl` | أداة التحكم: تشغيل/إيقاف/سجلات/إحصاءات/نسخ احتياطي/تحديث |
+| `deploy/docker-compose.prod.yml` | حزمة الخدمات للإنتاج |
+| `docs/DEPLOY.md` | دليل النشر خطوة بخطوة (بالعربية) |
+| `docs/ADMIN.md` | دليل التحكم والصيانة والأمان (بالعربية) |
+
+---
+
 ## الوثائق
 
+- `docs/DEPLOY.md` — دليل النشر على خادم عام.
+- `docs/ADMIN.md` — دليل التحكم بالخادم والصيانة.
 - `docs/ARCHITECTURE.md` — المخطط المعماري الكامل وخارطة الطريق.
 - `services/gateway/README.md` — تشغيل الخلفية ونقاط النهاية.
 - `apps/mobile/README.md` — تشغيل التطبيق والأذونات المطلوبة.

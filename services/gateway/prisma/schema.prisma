@@ -44,13 +44,16 @@ enum CallStatus {
 }
 
 model User {
-  id          String   @id @default(uuid())
-  phone       String?  @unique
-  email       String?  @unique
-  displayName String
-  avatarUrl   String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String   @id @default(uuid())
+  phone        String?  @unique
+  email        String?  @unique
+  username     String?  @unique
+  passwordHash String?
+  role         String   @default("USER")
+  displayName  String
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   devices      Device[]
   contacts     Contact[]  @relation("owner")
@@ -61,6 +64,7 @@ model User {
   callsGot     CallLog[]  @relation("callee")
 
   @@index([phone])
+  @@index([email])
 }
 
 model Device {

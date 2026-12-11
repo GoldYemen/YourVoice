@@ -50,3 +50,9 @@ legacy/android-wifidirect/.cxx
 # ---- Infra volumes ----
 infra/data/
 *.sqlite
+
+# ---- Deploy artifacts (generated on the server by deploy/install.sh) ----
+deploy/Caddyfile
+deploy/livekit.yaml
+deploy/turnserver.conf
+deploy/backups/

@@ -11,6 +11,8 @@ import { MediaModule } from './media/media.module';
 import { PushModule } from './push/push.module';
 import { LivekitModule } from './livekit/livekit.module';
 import { RealtimeModule } from './realtime/realtime.module';
+import { AdminModule } from './admin/admin.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -25,6 +27,8 @@ import { RealtimeModule } from './realtime/realtime.module';
     PushModule,
     LivekitModule,
     RealtimeModule,
+    AdminModule,
+    HealthModule,
   ],
 })
 export class AppModule {}

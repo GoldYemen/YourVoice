@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+#
+# yvctl - control the YourVoice server.
+#
+#   ./yvctl status          Show every service and its state
+#   ./yvctl logs gateway    Follow the gateway logs
+#   ./yvctl restart         Restart the stack
+#   ./yvctl update          Pull the latest code and redeploy
+#   ./yvctl backup          Save a database backup into ./backups
+#   ./yvctl stats           Live usage numbers (users, chats, calls)
+#   ./yvctl users           List the registered accounts
+#   ./yvctl health          Quick health probe (local and public)
+#   ./yvctl admin-key       Print the admin API key
+#   ./yvctl helper          Full command list
+#
+set -euo pipefail
+
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$DIR"
+
+if [ ! -f .env ]; then
+  echo "No deploy/.env found. Run ./install.sh --domain <your-domain> --email <you@example.com> first."
+  exit 1
+fi
+
+if [ "$(id -u)" -eq 0 ]; then SUDO=""; else SUDO="sudo"; fi
+
+COMPOSE_FILE="docker-compose.prod.yml"
+C=($SUDO docker compose -f "$COMPOSE_FILE" --env-file .env)
+
+load_env() { set -a; . ./.env; set +a; }
+
+api_base() { echo "https://${API_HOST:-localhost}"; }
+
+admin_curl() {
+  local path="$1"
+  load_env
+  curl -fsS -H "x-admin-key: ${ADMIN_API_KEY}" "$(api_base)$path"
+  echo
+}
+
+helper() {
+  cat <<'TXT'
+YourVoice server control
+
+  start                 Build (if needed) and start everything
+  stop                  Stop everything (data is kept)
+  restart [service]     Restart the stack, or a single service
+  down                  Remove the containers (volumes are kept)
+  status                Show container states
+  logs [service]        Follow logs (postgres, redis, gateway, livekit, coturn, caddy, minio)
+  health                Health probe on the server and over HTTPS
+  stats                 Usage numbers (users, conversations, messages, calls)
+  users [query]         List accounts (optionally filtered)
+  user-del <id>         Delete an account
+  backup                Write a compressed database backup into ./backups
+  restore <file.sql.gz> Restore a database backup
+  update                git pull + rebuild + redeploy
+  rebuild               Rebuild the gateway image and redeploy
+  certs                 Show the TLS certificate state (Caddy)
+  admin-key             Print the admin API key
+  urls                  Print the public endpoints
+  apk                   Print the APK build command for this server
+  psql / redis          Open a database / cache shell
+  shell <service>       Open a shell inside a container
+TXT
+}
+
+cmd="${1:-status}"
+shift || true
+
+case "$cmd" in
+  helper|-h|--help|help) helper ;;
+
+  start)
+    "${C[@]}" up -d --build
+    "${C[@]}" ps
+    ;;
+
+  stop)
+    "${C[@]}" stop
+    ;;
+
+  restart)
+    if [ $# -gt 0 ]; then "${C[@]}" restart "$1"; else "${C[@]}" restart; fi
+    "${C[@]}" ps
+    ;;
+
+  down)
+    "${C[@]}" down
+    ;;
+
+  rebuild)
+    "${C[@]}" build gateway
+    "${C[@]}" up -d
+    ;;
+
+  update)
+    echo "==> Pulling the latest code"
+    git -C .. pull --ff-only
+    echo "==> Rebuilding the gateway"
+    "${C[@]}" build gateway
+    echo "==> Redeploying"
+    "${C[@]}" up -d
+    "${C[@]}" ps
+    ;;
+
+  status|ps)
+    "${C[@]}" ps
+    ;;
+
+  logs)
+    if [ $# -gt 0 ]; then "${C[@]}" logs -f --tail=200 "$1"; else "${C[@]}" logs -f --tail=200; fi
+    ;;
+
+  health)
+    echo -n "local  : "
+    curl -fsS http://127.0.0.1:3000/api/health || echo "not responding"
+    load_env
+    echo -n "public : "
+    curl -fsS "$(api_base)/api/health" || echo "not responding (check DNS / TLS)"
+    echo
+    ;;
+
+  stats)  admin_curl "/api/admin/stats" ;;
+  users)  admin_curl "/api/admin/users?limit=100&q=${1:-}" ;;
+  user-del)
+    if [ -z "${1:-}" ]; then echo "Usage: ./yvctl user-del <userId>"; exit 1; fi
+    load_env
+    curl -fsS -X DELETE -H "x-admin-key: ${ADMIN_API_KEY}" "$(api_base)/api/admin/users/$1"
+    echo
+    ;;
+
+  certs)
+    "${C[@]}" logs caddy --tail=40
+    ;;
+
+  admin-key)
+    load_env; echo "$ADMIN_API_KEY"
+    ;;
+
+  urls)
+    load_env
+    echo "API       : https://$API_HOST"
+    echo "LiveKit  : wss://$LIVEKIT_HOST"
+    echo "Media    : https://$FILES_HOST"
+    echo "TURN     : $TURN_URL"
+    echo "Admin API: https://$API_HOST/api/admin/stats  (header x-admin-key)"
+    ;;
+
+  apk)
+    load_env
+    echo "flutter build apk --release --dart-define=API_BASE_URL=https://$API_HOST" \
+         "--dart-define=TURN_URL=$TURN_URL --dart-define=TURN_USERNAME=$TURN_USERNAME" \
+         "--dart-define=TURN_CREDENTIAL=$TURN_CREDENTIAL"
+    ;;
+
+  backup)
+    load_env
+    mkdir -p backups
+    stamp="$(date +%Y%m%d-%H%M%S)"
+    out="backups/db-$stamp.sql.gz"
+    "${C[@]}" exec -T postgres pg_dump -U "${POSTGRES_USER:-yourvoice}" "${POSTGRES_DB:-yourvoice}" | gzip > "$out"
+    echo "Wrote $out ($(du -h "$out" | cut -f1))"
+    ;;
+
+  restore)
+    load_env
+    if [ -z "${1:-}" ] || [ ! -f "$1" ]; then echo "Usage: ./yvctl restore backups/db-....sql.gz"; exit 1; fi
+    gunzip -c "$1" | "${C[@]}" exec -T postgres psql -U "${POSTGRES_USER:-yourvoice}" -d "${POSTGRES_DB:-yourvoice}"
+    echo "Restore finished."
+    ;;
+
+  psql)
+    load_env
+    "${C[@]}" exec postgres psql -U "${POSTGRES_USER:-yourvoice}" -d "${POSTGRES_DB:-yourvoice}"
+    ;;
+
+  redis)
+    "${C[@]}" exec redis redis-cli
+    ;;
+
+  shell)
+    if [ -z "${1:-}" ]; then echo "Usage: ./yvctl shell <service>"; exit 1; fi
+    "${C[@]}" exec "$1" sh
+    ;;
+
+  *)
+    echo "Unknown command: $cmd"; helper; exit 1
+    ;;
+esac

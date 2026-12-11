@@ -4,6 +4,8 @@ import { RegisterDeviceDto, UpdateProfileDto } from './dto/update-profile.dto';
 
 const PUBLIC_USER = {
   id: true,
+  email: true,
+  username: true,
   phone: true,
   displayName: true,
   avatarUrl: true,
@@ -30,10 +32,24 @@ export class UsersService {
     });
   }
 
-  /** Look up another user by phone number (to start a chat or a call). */
-  async searchByPhone(phone: string) {
-    return this.prisma.user.findUnique({
-      where: { phone },
+  /**
+   * Look up another user so a chat or a call can be started.
+   * Matches an email address, a @username, or a phone number.
+   */
+  async search(query: string) {
+    const raw = query.trim();
+    if (!raw) return null;
+    const lowered = raw.toLowerCase();
+
+    return this.prisma.user.findFirst({
+      where: {
+        OR: [
+          { email: lowered },
+          { username: lowered },
+          { username: raw },
+          { phone: raw },
+        ],
+      },
       select: PUBLIC_USER,
     });
   }

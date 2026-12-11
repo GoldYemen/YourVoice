@@ -7,6 +7,7 @@ import { JwtPayload } from './auth.types';
 export interface AuthenticatedUser {
   userId: string;
   phone?: string;
+  email?: string;
 }
 
 @Injectable()
@@ -20,6 +21,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   validate(payload: JwtPayload): AuthenticatedUser {
-    return { userId: payload.sub, phone: payload.phone };
+    return { userId: payload.sub, phone: payload.phone, email: payload.email };
   }
 }

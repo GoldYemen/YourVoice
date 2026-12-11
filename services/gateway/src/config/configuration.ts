@@ -4,6 +4,7 @@ export interface AppConfig {
   corsOrigins: string[] | string;
   databaseUrl: string;
   redisUrl: string;
+  adminApiKey: string;
   jwt: {
     accessSecret: string;
     refreshSecret: string;
@@ -42,6 +43,7 @@ export default (): AppConfig => ({
       : '*',
   databaseUrl: process.env.DATABASE_URL ?? '',
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
+  adminApiKey: process.env.ADMIN_API_KEY ?? '',
   jwt: {
     accessSecret: process.env.JWT_ACCESS_SECRET ?? 'change-me-access',
     refreshSecret: process.env.JWT_REFRESH_SECRET ?? 'change-me-refresh',
