@@ -50,7 +50,7 @@ export class AuthService {
 
     const passwordHash = hashPassword(dto.password);
     const displayName = dto.displayName?.trim() || email.split('@')[0] || 'User';
-    const username = await this.reserveUsername(displayName);
+    const username = await this.reserveUsername(displayName, email);
 
     const user = await this.prisma.user.create({
       data: { email, passwordHash, displayName, username },
@@ -163,13 +163,14 @@ export class AuthService {
     return { accessToken, refreshToken };
   }
 
-  /** Build a unique @-style handle from the display name / email prefix. */
-  private async reserveUsername(seed: string): Promise<string> {
+  /**
+   * Build a unique @-style handle. Latin letters/digits are kept; when the
+   * display name yields nothing usable (e.g. an Arabic name) the e-mail prefix
+   * is used instead, so accounts never collapse onto a generic handle.
+   */
+  private async reserveUsername(displayName: string, email: string): Promise<string> {
     const base =
-      seed
-        .toLowerCase()
-        .replace(/[^a-z0-9_]+/g, '')
-        .slice(0, 20) || 'user';
+      sanitizeHandle(displayName) || sanitizeHandle(email.split('@')[0] ?? '') || 'user';
 
     for (let attempt = 0; attempt < 12; attempt += 1) {
       const candidate = attempt === 0 ? base : `${base}${randomInt(1, 99999)}`;
@@ -182,6 +183,14 @@ export class AuthService {
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
+}
+
+/** Keep only characters that are safe in a public handle. */
+function sanitizeHandle(seed: string): string {
+  return (seed ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '')
+    .slice(0, 20);
 }
 
 function toPublicUser(user: {
