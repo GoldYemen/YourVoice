@@ -24,9 +24,9 @@ import { JwtPayload } from '../auth/auth.types';
 /**
  * Realtime endpoint (socket.io namespace /rt).
  * Carries three families of events:
- *   - presence         (who is online)
- *   - chat:*           (text / media messages, read receipts, typing)
- *   - call:*/webrtc:*  (1:1 call signaling and WebRTC negotiation)
+ *   - presence            (who is online)
+ *   - chat events         (text / media messages, read receipts, typing)
+ *   - call and webrtc     (1:1 call signaling and WebRTC negotiation)
  *
  * Group rooms use LiveKit and only need the token REST endpoint.
  */
