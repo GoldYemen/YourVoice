@@ -95,3 +95,36 @@ Cloudflare خدمة شبكة وتخزين لا خدمة تشغيل برامج د
 ---
 
 *ملاحظة أمنية:* لا ترسل المفاتيح في قناة عامة، وألغِ أي مفتاح GitHub بعد الانتهاء منه.
+
+---
+
+## 8) تقدّم التنفيذ الفعلي (محدَّث)
+
+### ✅ ما تم إنجازه
+1. **الاتصال بـSupabase ناجح** — تبيّن أن العنوان المباشر `db.<project-ref>.supabase.co` لا يعمل من الاستضافات (IPv6 فقط)، فاستُخدم **مُجمِّع الاتصالات** بالمنطقة `ap-southeast-1`:
+
+   ```text
+   postgresql://postgres.<project-ref>:<كلمة-المرور-مُرمَّزة>@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres?schema=public&connection_limit=5
+   ```
+
+   > الشيفرات الخاصة في كلمة المرور تُرمَّز: `*` ← `%2A` ، `@` ← `%40` ، `#` ← `%23` .
+2. **أُنشئت كل جداول قاعدة البيانات** في مشروعك: `User`, `Device`, `Contact`, `Conversation`, `ConversationMember`, `Message`, `CallLog` (مع الفهارس والقيم المعرَّفة).
+3. **الخلفية تعمل الآن بلا Redis إلزامي**: عند غياب `REDIS_URL` يستخدم التطبيق مخزناً داخلياً للحضور ورموز التحقق (كافٍ لنسخة واحدة).
+4. **احترام PORT/HOST تلقائياً** — الحاوية تنصت على المنفذ الذي تفرضه منصة التشغيل، وفحص الصحة يستخدم المنفذ نفسه.
+5. توثيق شكل رابط Supabase في `.env.example` لمنع الخطأ المتكرر.
+
+### ⏭️ المتبقّي
+1. تشغيل حاوية الخلفية على منصة استضافة عامة (Railway) وضبط متغيرات البيئة.
+2. ربط النطاق عبر Cloudflare (اختياري في البداية — رابط المنصة يعمل فوراً).
+3. بناء الـAPK بعنوان الخادم الحقيقي وتسليمه.
+4. اختبار مكالمة 1:1 + غرفة جماعية + رسالة.
+
+### خطوات Railway (للمشغّل)
+1. `New Project` ← `Deploy from GitHub repo` ← اختر `GoldYemen/YourVoice`.
+2. في الخدمة: `Settings` ← **Root Directory** = `services/gateway` (المستودع يحتوي خدمات متعددة وملف `Dockerfile` داخل هذا المجلد).
+3. `Variables` ← أضف: `DATABASE_URL`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ADMIN_API_KEY`, `CORS_ORIGINS=*`, `PORT=3000`.
+4. `Settings` ← `Networking` ← **Generate Domain** ← انسخ الرابط العام.
+5. تحقّق من `https://<domain>/api/health` ثم `https://<domain>/api/admin/stats` مع هيدر `x-admin-key`.
+6. في GitHub: `Settings` ← `Secrets and variables` ← `Actions` ← `Variables` ← عيّن `API_BASE_URL` = رابط الخادم، ثم أعد تشغيل `Build Android APK`.
+
+> ملاحظة: المشروع يستخدم مُجمِّع جلسات Supabase (منفذ 5432). إن ظهر خطأ «too many connections» انتقل إلى منفذ 6543 مع `?pgbouncer=true&connection_limit=1`.
