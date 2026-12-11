@@ -96,9 +96,9 @@ class ApiClient {
   /// Uploads bytes straight to object storage using the pre-signed URL.
   Future<String> uploadBytes(String filename, String contentType, List<int> bytes) async {
     final signed = await uploadUrl(filename, contentType);
-    final uploadUrl = signed['uploadUrl'] as String;
+    final putUrl = signed['uploadUrl'] as String;
     await Dio().put(
-      uploadUrl,
+      putUrl,
       data: Stream.fromIterable([bytes]),
       options: Options(headers: {'Content-Type': contentType}),
     );

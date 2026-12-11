@@ -147,7 +147,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: track != null
-                    ? lk.VideoTrackRenderer(track, fit: VideoViewFit.cover)
+                    ? lk.VideoTrackRenderer(track)
                     : Center(child: Text(p.identity)),
               );
             }).toList(),

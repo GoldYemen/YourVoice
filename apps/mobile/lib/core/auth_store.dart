@@ -6,7 +6,7 @@ class AuthStore {
   static const _kRefresh = 'refresh_token';
   static const _kUserId = 'user_id';
 
-  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  final FlutterSecureStorage _storage = FlutterSecureStorage();
 
   String? accessToken;
   String? refreshToken;
