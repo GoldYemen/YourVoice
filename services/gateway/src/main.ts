@@ -20,8 +20,10 @@ async function bootstrap(): Promise<void> {
   );
 
   const port = config.get<number>('port') ?? 3000;
-  await app.listen(port, '0.0.0.0');
-  logger.log(`YourVoice gateway listening on http://0.0.0.0:${port}`);
+  // Containers bind on all interfaces; local checks can set HOST=127.0.0.1.
+  const host = process.env.HOST ?? '0.0.0.0';
+  await app.listen(port, host);
+  logger.log(`YourVoice gateway listening on http://${host}:${port}`);
 }
 
 void bootstrap();
