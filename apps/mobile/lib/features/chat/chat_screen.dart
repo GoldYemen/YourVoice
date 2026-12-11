@@ -63,7 +63,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           decoration: BoxDecoration(
                             color: mine
                                 ? const Color(0xFF3D5AFE)
-                                : Colors.white.withValues(alpha: 0.08),
+                                : const Color(0x14FFFFFF),
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Text((m['text'] ?? '') as String),

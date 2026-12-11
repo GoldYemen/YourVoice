@@ -1,0 +1,89 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/mobile-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Back up authored files
+        run: |
+          mkdir -p /tmp/bak
+          cp pubspec.yaml /tmp/bak/pubspec.yaml
+          cp analysis_options.yaml /tmp/bak/analysis_options.yaml
+          cp -r lib /tmp/bak/lib
+
+      - name: Generate Android platform folders
+        run: flutter create . --platforms=android --org com.yourvoice --project-name yourvoice
+
+      - name: Restore authored files
+        run: |
+          cp /tmp/bak/pubspec.yaml pubspec.yaml
+          cp /tmp/bak/analysis_options.yaml analysis_options.yaml
+          rm -rf lib
+          cp -r /tmp/bak/lib lib
+
+      - name: Raise Android minSdk to 24
+        run: |
+          f=android/app/build.gradle.kts
+          [ -f "$f" ] || f=android/app/build.gradle
+          sed -i -E 's/(minSdkVersion|minSdk)[[:space:]]*=?[[:space:]]*flutter\.minSdkVersion/minSdk = 24/' "$f" || true
+          grep -n minSdk "$f" || true
+
+      - name: Ensure INTERNET permission
+        run: |
+          f=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' "$f" || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$f"
+          head -6 "$f"
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yourvoice-apk
+          path: apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+
+      - name: Publish downloadable release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: YourVoice APK - build ${{ github.run_number }}
+          body: |
+            Automatic Android debug build of YourVoice.
+            Commit: ${{ github.sha }}
+            Install on Android: allow installation from unknown sources, then open the APK.
+          files: apps/mobile/build/app/outputs/flutter-apk/app-debug.apk

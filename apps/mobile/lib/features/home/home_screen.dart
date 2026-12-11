@@ -187,7 +187,7 @@ class _ChatsTab extends StatelessWidget {
         return ListTile(
           leading: CircleAvatar(
             backgroundColor: online ? Colors.green : Colors.grey,
-            child: Text(title.characters.first.toUpperCase()),
+            child: Text((title.isNotEmpty ? title[0] : '?').toUpperCase()),
           ),
           title: Text(title),
           subtitle: Text(online ? 'Online' : 'Offline'),
