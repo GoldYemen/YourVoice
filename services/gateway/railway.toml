@@ -1,0 +1,15 @@
+# Railway service configuration for the YourVoice gateway.
+#
+# When creating the service, set its "Root Directory" to this folder
+# (services/gateway) so the Dockerfile below is used as the build context.
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+# The gateway exposes GET /api/health; Railway will not route traffic until it answers.
+healthcheckPath = "/api/health"
+healthcheckTimeout = 120
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5
